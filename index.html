@@ -9,7 +9,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#10141f;--card:#1a2030;--tx:#e8ebf3;--mut:#98a1b5;--pri:#5b8cff;--ok:#22c55e;--off:#38415a;--bd:#2a3246}}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);padding:24px 16px}
-.wrap{max-width:900px;margin:auto}
+.wrap{max-width:1100px;margin:auto}
 h1{margin:0 0 4px;font-size:26px}
 .sub{color:var(--mut);margin-bottom:24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
@@ -54,9 +54,12 @@ input{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;backgr
 const API_URL = "https://script.google.com/macros/s/AKfycbyIW34mXZJeFl2Xq1Sg0IhGE_eAEpzvJX_qWsen9xjDfNlQJODHbGD_TFps3e0zcys_/exec";
 // ===============================================================
 
-const KELAS = [7, 8, 9];
+// 6 kelas: 7A, 7B, 8A, 8B, 9A, 9B
+const KELAS = ["7A", "7B", "8A", "8B", "9A", "9B"];
+
 let data = null, offset = 0;
 const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/"/g, "&quot;");
 const fmt = ms => new Date(ms).toLocaleString("id-ID", {timeZone:"Asia/Jakarta", weekday:"long", day:"numeric", month:"long", hour:"2-digit", minute:"2-digit"}) + " WIB";
 const toInput = ms => ms ? new Date(ms + 7*3600e3).toISOString().slice(0,16) : "";
 const fromInput = v => v ? v + ":00+07:00" : "";
@@ -80,7 +83,7 @@ async function refresh(){
 function render(){
   $("grid").innerHTML = KELAS.map(k => `
     <div class="card"><h2>Kelas ${k}</h2>
-      <div class="judul">${data[k].judul || "&nbsp;"}</div>
+      <div class="judul">${esc(data[k].judul) || "&nbsp;"}</div>
       <a class="btn" id="b${k}" target="_blank" rel="noopener">…</a>
       <div class="info" id="i${k}"></div></div>`).join("");
   tick();
@@ -114,10 +117,10 @@ $("load").onclick = async () => {
   try{
     const d = await fetchData($("pw").value);
     if(d.error){ alert(d.error); return; }
-    $("fields").innerHTML = KELAS.map(k => { const j=d.kelas[k]; return `
+    $("fields").innerHTML = KELAS.map(k => { const j = d.kelas[k] || {}; return `
       <div class="k"><b>Kelas ${k}</b>
-        <div class="row"><label>Judul</label><input id="t${k}" value="${(j.judul||"").replace(/"/g,"&quot;")}" placeholder="mis. PTS Matematika"></div>
-        <div class="row"><label>Link</label><input id="l${k}" value="${j.link||""}" placeholder="https://script.google.com/... atau link Google Form"></div>
+        <div class="row"><label>Judul</label><input id="t${k}" value="${esc(j.judul)}" placeholder="mis. PTS Matematika ${k}"></div>
+        <div class="row"><label>Link</label><input id="l${k}" value="${esc(j.link)}" placeholder="https://script.google.com/... atau link Google Form"></div>
         <div class="row"><label>Mulai</label><input type="datetime-local" id="s${k}" value="${toInput(j.start)}"></div>
         <div class="row"><label>Selesai</label><input type="datetime-local" id="e${k}" value="${toInput(j.end)}"></div>
       </div>`; }).join("");
@@ -126,7 +129,12 @@ $("load").onclick = async () => {
 };
 $("save").onclick = async () => {
   const payload = {};
-  KELAS.forEach(k => payload["k"+k] = {judul:$("t"+k).value, link:$("l"+k).value.trim(), start:fromInput($("s"+k).value), end:fromInput($("e"+k).value)});
+  KELAS.forEach(k => payload[k] = {
+    judul: $("t"+k).value,
+    link: $("l"+k).value.trim(),
+    start: fromInput($("s"+k).value),
+    end: fromInput($("e"+k).value)
+  });
   $("msg").textContent = "Menyimpan…";
   try{
     const r = await fetch(API_URL, {method:"POST", headers:{"Content-Type":"text/plain"}, body:JSON.stringify({pw:$("pw").value, data:payload})});
